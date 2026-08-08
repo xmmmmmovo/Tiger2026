@@ -1,0 +1,14 @@
+# Rust (Cargo) 构建产物
+/target
+
+# Java 版编译器(嵌套 git 仓库,由 tiger 仓库自身维护)
+/tiger/
+
+# IDE / 编辑器
+.idea/
+.vscode/
+*.iml
+
+# 操作系统
+.DS_Store
+Thumbs.db
