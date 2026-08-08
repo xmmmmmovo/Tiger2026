@@ -1,6 +1,8 @@
 # Tiger 编译器(Rust 改写)
 
-中国科学技术大学软件学院(SSE,USTC)《编译原理》课程项目 **Tiger** 的 Rust 改写版。
+**Tiger** 的 Rust 改写版。
+
+Based on the [Tiger compiler](https://github.com/bjhua/tiger).
 
 Tiger 是一个 **MiniJava** 编译器。MiniJava 是 Appel 教材《Modern Compiler Implementation in Java》配套的教学语言,是 Java 的一个子集。课程共 7 个 Lab,从词法分析逐步演进到带 SSA 优化与 GC 的 x64 后端。
 
