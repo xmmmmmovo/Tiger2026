@@ -1,0 +1,43 @@
+[package]
+name = "tiger"
+version = "0.1.0"
+edition = "2024"
+description = "The Tiger compiler: a MiniJava compiler framework written in Rust (rewrite of the SSE of USTC Java course framework)."
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+log = "0.4"
+env_logger = "0.11"
+thiserror = "2"
+
+[profile.release]
+# 解析 Monster 系列(10 万行)时留足余量
+debug = false
+
+# ---- Clippy 检查集,对应 .clang-tidy 的 Checks 列表;阈值配置见 clippy.toml ----
+# clang-tidy 的 bugprone-*/cppcoreguidelines-*/portability-* 基础盘 →
+# clippy 默认组(clippy::all:correctness 默认 deny,其余 warn),无需额外配置
+[lints.clippy]
+# performance-*
+# priority = -1:组级别低于具体 lint,保证下面的 allow/warn 覆盖组设置
+#(对应 clippy::lint_groups_priority,默认 deny)
+perf = { level = "warn", priority = -1 }
+# readability-*/misc-*/modernize-*/google-readability-* 等严格可读性检查
+pedantic = { level = "warn", priority = -1 }
+# pedantic 组裁剪(具体 lint 的 allow 优先于组级别),
+# 对应 .clang-tidy 末尾 "-cppcoreguidelines-macro-usage" 式排除
+missing_errors_doc = "allow"       # 教学公开 API 大量返回 Result,逐个补错误文档负担过重
+missing_panics_doc = "allow"       # 同上(panic 文档)
+must_use_candidate = "allow"       # Result 等类型已 #[must_use],无需逐函数建议
+# cert-*/hicpp-*/readability-magic-numbers 等硬性检查 → restriction 组整体太吵,
+# 且组级别不支持 include/exclude,故逐个显式启用。
+# 注:readability-magic-numbers 对应 lint(magic_numbers)已在 clippy 1.92 移除,
+# 数字字面量可读性由 pedantic 组的 unreadable_literal 覆盖。
+float_cmp = "warn"      # cert-flp30-c
+unwrap_used = "warn"    # 禁止裸 unwrap(错误处理显式化,与 C++ 侧 cert-* 精神一致)
+expect_used = "warn"    # 同上
+mem_forget = "warn"     # clang-analyzer-unix.Malloc 家族
+
+[lints.rust]
+# 对应 clang-analyzer-security.insecureAPI.* 家族:全项目禁止 unsafe
+unsafe_code = "deny"

@@ -1,14 +1,9 @@
-# Rust (Cargo) 构建产物
-/target
+# Rust 构建产物
+/target/
 
-# Java 版编译器(嵌套 git 仓库,由 tiger 仓库自身维护)
+# 嵌套的 Java 课程仓库(自身带 .git,不纳入外层仓库版本控制,仅作参照)
 /tiger/
 
-# IDE / 编辑器
-.idea/
-.vscode/
-*.iml
-
-# 操作系统
-.DS_Store
-Thumbs.db
+# benchmark 运行产物
+benchmarks/compile_info.txt
+benchmarks/*.regression.out

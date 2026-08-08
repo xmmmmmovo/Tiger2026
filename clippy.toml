@@ -1,0 +1,14 @@
+# Clippy 配置,对应 .clang-tidy 中可配置阈值的检查。
+# 启用/裁剪哪些 lint 由 Cargo.toml 的 [lints.clippy] 控制(对应 Checks 列表)。
+
+# 项目 MSRV(edition 2024 的最低要求),供带版本门槛的 lint(如 manual_*)参考
+msrv = "1.85"
+
+# readability-function-cognitive-complexity(默认阈值 25,显式写出)
+cognitive-complexity-threshold = 25
+
+# 教学项目约定:测试代码里允许 unwrap/expect/dbg!/println!,
+# 与 restriction 组的 unwrap_used/expect_used 配套(生产代码仍会警告)
+allow-expect-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true

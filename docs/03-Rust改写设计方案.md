@@ -12,7 +12,7 @@
    - AST 用 `enum`(Java 的 sealed interface + record 天然对应);
    - 错误用 `Result<T, Error>` 显式传播(替代 Java 的 `System.exit(1)` 和异常);
    - pass 之间用纯函数/结构体方法,不共享全局可变状态。
-3. **保持"课程框架"性质**:保留练习点标记(`todo!()` 或显式 `Error::Todo`),让后续 Lab 的习题体验与 Java 版一致(是否补全 Lab1 的所有占位,见第 9 节决策点 D1)。
+3. **保持"课程框架"性质**:保留练习点标记(`todo!()` 宏),让后续 Lab 的习题体验与 Java 版一致(是否补全 Lab1 的所有占位,见第 9 节决策点 D1)。
 4. **最小依赖**:核心编译管线**只用标准库**;第三方库仅在有明确收益时引入,且只用众所周知的库。
 5. **可回归**:测试以 benchmark 回归体系为主,`cargo test` 一键可跑。
 6. **不移植 SLP**:Java 版 `slp/` 是入门热身练习(用户此前已实现过),Rust 改写中**整体删除**,不作为交付内容。
@@ -91,7 +91,7 @@ Tiger2026/
 | `lexer/Lexer.java` | `src/lexer/lexer.rs` | `struct Lexer { chars: Vec<char>, pos, row, col }`,`next_token() -> Result<Token, Error>` |
 | `parser/Parser.java` | `src/parser/parser.rs` | 同名方法族,返回 `Result<ast::Program, Error>`;`eat_token` 返回错误而非打印退出 |
 | `util/Error.java` | `src/util/error.rs` | `enum Error` + 红色 `Display`(见 5.1) |
-| `util/Todo.java` | `src/util/error.rs` | `Error::Todo(&'static str)` 变体(或直接 `todo!()`) |
+| `util/Todo.java` | — | `todo!()` 宏(panic),不设专用错误变体(见 5.1 与 11 节偏差 #8) |
 | `slp/*`、`test/slptest/TestSlp.java` | — | **不移植**(用户此前已实现过 SLP,整体删除) |
 | `benchmark/*.java` | `benchmarks/*.java` | 原样迁移,内容不动 |
 | `benchmark/test_all.py` | `benchmarks/test_all.py` | 编译命令换成 Rust 二进制(见 6.3) |
@@ -108,10 +108,7 @@ use thiserror::Error;
 pub enum Error {
     /// 编译器错误(替代 Error.java),红色风格保留 Java 版样式
     #[error("\x1b[31;4mCompiler error\x1b[0m: {msg} (row {row}, col {col})")]
-    Compile { msg: String, row: Option<u32>, col: Option<u32> },
-    /// 课程练习占位(替代 Todo.java)
-    #[error("\x1b[31;4mTODO: please add your code here:\x1b[0m {0}")]
-    Todo(&'static str),
+    Compile { msg: String, row: u32, col: u32 },
     /// 文件系统/外部命令错误(替代 Java 的裸异常)
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -120,8 +117,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 ```
 
 - `Display` 由 `#[derive(Error)]` 生成,颜色信息直接写进 `#[error(..)]` 模板,终端友好;`Io` 带 `#[from]`,`?` 自动转换;
-- `Error::Todo` 与 Java 的 `throw new Todo()` 语义一致,但**可被测试捕获和区分**(`assert!(matches!(err, Error::Todo(_)))` 可用来断言"这道练习还没做");
-- `main()` 里统一处理:`Err(Error::Todo(_))` 打印提示后退出码 1(与 Java `System.exit(1)` 一致);`Err(Error::Compile{..})` 打印错误 + 位置后退出码 1。
+- **课程练习占位不设专用变体**:Java 的 `Todo` 是未捕获的 `AssertionError`,语义就是"直接崩溃"——Rust 侧直接用标准宏 `todo!("Lab2: ...")` / `unimplemented!("...")`(panic),panic 消息自带精确位置,行为与原版等价;测试断言"这道练习还没做"用 `#[should_panic]` 或 `catch_unwind`(见第 11 节偏差 #8);
+- `main()` 里统一处理:`Err(Error::Compile{..})` 打印错误 + 位置后退出码 1;`Error::Io` 同理;练习点 panic 由运行时打印后以退出码 101 结束。
 - Java 版"打印后 `System.exit(1)`"的散落调用,在 Rust 里全部收敛为 `Result` 传播。
 
 ### 5.2 命令行(control,用 clap)
@@ -196,6 +193,7 @@ impl Lexer {
 ```
 
 - 一次性把源文件读成 `Vec<char>`(MiniJava 是 ASCII,但 `char` 让位置计算无歧义、教学直观),`pos` 游标 + `row`/`col` 随推进同步更新(`\n` 时 row+1、col 归 1);
+- **Kind 的 `Display` 直接委托派生 `Debug`**:输出枚举变体名本身(如 `Kind::This` → `"This"`),不手写大写下划线映射表(`CLASS`/`ID` 等)——`format!("{:?}", kind)` 即变体名,零依赖;
 - 跳过空白,识别:数字(`IntegerLit`)、标识符与关键字(查表)、`&&`/`==` 等双字符(注意 MiniJava 只有 `<`、`=`、`&&`、`!` 这几个,按标准文法实现,`==` 不在 MiniJava 里,不加)、单字符符号;
 - 未知字符 → `Error::Compile { msg: "unexpected character", row, col }`;
 - 关键字用 `match` 查表或 `phf`-free 的二分/哈希(`HashMap<&str, Kind>` 静态表,std 即可);
@@ -234,8 +232,8 @@ main()
  │   └─ 解析失败 → clap 报错 + usage,退出码 1
  ├─ parser::parse_file(&path)
  │   ├─ Ok(program) → (Lab1 阶段)打印"parse ok",退出码 0
- │   └─ Err(Todo) → 打印红色 TODO 提示,退出码 1
  │   └─ Err(Compile{..}) → 打印错误+位置,退出码 1
+ └─ 练习点 `todo!()` panic → 运行时打印,退出码 101
 ```
 
 ## 6. 测试策略
@@ -271,7 +269,7 @@ main()
 按依赖顺序分为 4 步,每步可独立编译 + 测试:
 
 1. **骨架**:`Cargo.toml`、`util`(Error/Span)、`control`(cli/Control)、`main.rs` 入口;`-h/--help`、`-dump` 可用;
-2. **lexer**:Token 全量 + Lexer 完整实现(行列号)+ `tests/lexer.rs`;`-dump token` 输出与 Java 版格式一致;
+2. **lexer**:Token 全量 + Lexer 完整实现(行列号)+ `tests/lexer.rs`;`-dump token` 输出与 Java 版同形状(`KIND: <lexeme|NONE>: at row R: at column C`),Kind 名为变体名;
 3. **ast + parser**:MiniJava AST 枚举 + 全部产生式 + `tests/parser.rs`;`benchmarks/` parse-only 全量通过(含 Monster);
 4. **benchmark 适配 + 文档**:`test_all.py` 改造、README(根目录)与 docs 补全。
 
@@ -292,7 +290,7 @@ main()
 
 > **关于 runtime(已确认)**:Java 版 Lab5/6 的 C 运行时(runtime.c、gc.c)只是原课程仓库的入门测试用,本项目**不移植、不引入 `cc`/`build.rs` 编译进二进制**;后续需要时手写运行时(纯 Rust 或独立生成,届时再定)。
 
-## 9. 待拍板决策点(请评审)
+## 9. 待拍板决策点(已评审确认,结论见第 11 节)
 
 | # | 问题 | 建议 | 备选 |
 |---|------|------|------|
@@ -304,7 +302,26 @@ main()
 
 ## 10. 验收标准(Lab1 完成时)
 
-- [ ] `cargo build` 无警告;`cargo test` 全绿;
-- [ ] `tiger -dump token <file>` 输出与 Java 版格式一致;
-- [ ] `benchmarks/` 全部 45 个文件 parse-only 通过(退出码 0,Monster 10 万行文件不超时);
-- [ ] 语法错误报告包含行列位置(优于 Java 版)。
+- [x] `cargo build` 无警告;`cargo test` 全绿(26 个测试);
+- [x] `tiger --dump token <file>` 输出与 Java 版同形状(Kind 名为变体名,见偏差 #5);
+- [x] `benchmarks/` 全部 38 个 .java 文件 parse-only 通过(退出码 0;Monster.java 10 万行/2.4MB,release 下约 80ms);
+- [x] 语法错误报告包含行列位置(优于 Java 版)。
+
+## 11. 实施记录与偏差(Lab1 已完成)
+
+决策确认:**D1 补全所有占位**(Lab1 全量实现,后续 Lab 的练习点用 `todo!()` 宏标记)、**D3 AST 提前到 Lab1 建立**、**D4 复制 benchmarks 到根目录**(两份并存)、**D5 `.gitignore` 忽略 `tiger/`**。
+
+实施中对方案的小幅偏差(均属必要修正或澄清):
+
+| # | 偏差 | 原因 |
+|---|------|------|
+| 1 | `Kind` 增加 `Else` | 设计文档 5.4 的 Kind 列表漏了 `else` 关键字(标准 MiniJava 文法必须有,`NestIf.java` 等 benchmark 依赖) |
+| 2 | `Error::Compile` 的 `row`/`col` 由 `Option<u32>` 改为 `u32` | Java 版的 null 是 Lab1 待办(课程注释明确要求填真实行列号);全实现中错误必带位置,非空更简洁,`#[error(..)]` 模板与文档一致 |
+| 3 | 命令行为 clap 双横线 `--dump token`(Java 版是 `-dump`) | clap 不支持多字符短选项;`-h/--help` 退出码 1 与 Java 版一致;`--dump` 非法取值由 `value_parser` 报错 |
+| 4 | lexer 增加 `//` 行注释跳过 | 38 个 benchmark 中有 12 个带注释(TreeVisitor、Cha 等),Java 版 Lab1 骨架不支持注释、无法解析这些文件 |
+| 5 | Kind 显示名直接用枚举变体名(`This`/`IntegerLit`/`Eof`),不再手写大写映射表 | Java 的 `Token.toString()` 用大写枚举名(如 `INTEGER_LITERAL`);Rust 派生 `Debug` 即输出变体名,零依赖、免维护(见 5.4) |
+| 6 | Parser 增加 1 token 前瞻(`lookahead` 字段) | 方法体 `VarDecl* Statement*` 的经典歧义:类类型局部变量(`Tree root;`)与赋值语句(`root = ...;`)都以 id 开头,需看 id 后一个 token 区分(Java 骨架注释未体现) |
+| 7 | 未引入 `stacker`/调栈 | Monster 系列是顺序语句,递归深度有限;实测 2.4MB/10 万行解析约 80ms,无爆栈风险 |
+| 8 | **不设 `Error::Todo` 变体,练习点用 `todo!()`/`unimplemented!()`(panic)** | Java 的 `Todo` 是未捕获的 `AssertionError`,语义就是直接崩溃;panic 与之一致且消息自带精确位置。代价:退出码为 101(Java 为 1),测试断言"练习没做"改用 `#[should_panic]`/`catch_unwind` 而非 `matches!` |
+
+性能基线:release 下 38 个 benchmark 合计约 1.2s;Monster.java(10 万行)单文件约 80ms。

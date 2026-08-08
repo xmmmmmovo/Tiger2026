@@ -1,0 +1,47 @@
+# 对应 C++ 侧 .clang-format。Rust 语法与 C++ 不同,以下选项无对应,
+# rustfmt 固定按 Rust 惯例处理,无法配置:
+#   PointerAlignment、BreakBeforeBraces/BraceWrapping、AllowShort*OnASingleLine、
+#   AlwaysBreakTemplateDeclarations、AlignConsecutiveAssignments/Declarations、
+#   AlignTrailingComments、NamespaceIndentation、IndentCaseLabels、
+#   SpaceBeforeParens、SpaceInEmptyParentheses、MaxEmptyLinesToKeep(固定最多 1 空行)
+
+# 工程 edition(与 Cargo.toml 保持一致)
+edition = "2024"
+
+# IndentWidth: 4 / TabWidth: 4 / UseTab: Never
+tab_spaces = 4
+hard_tabs = false
+
+# clang-format 未显式设置 ColumnLimit,默认 80,这里保持一致
+max_width = 80
+
+# clang-format 默认换行 LF
+newline_style = "Unix"
+
+# AllowAllArgumentsOnNextLine: false / AllowAllParametersOfDeclarationOnNextLine: false
+# → 尽量紧凑、单行优先(rustfmt 默认值,显式写出便于对照)
+use_small_heuristics = "Max"
+
+# BreakBeforeBinaryOperators: None → 换行时运算符留在行尾。
+# 注意:不稳定选项,仅 nightly 工具链的 cargo fmt 可用(本项目当前为 nightly);
+# 换回 stable 时删掉这一行即可。
+binop_separator = "Back"
+
+# 导入排序:标准库 / 第三方 / 本地 crate 三组,组内按字母序
+# (对应 google-build-namespaces / google-readability-namespace-comments 的整洁精神)
+group_imports = "StdExternalCrate"
+imports_granularity = "Preserve"
+reorder_imports = true
+reorder_modules = true
+
+# modernize-* 风格:字段/元组初始化简写、try 简写
+use_field_init_shorthand = true
+use_try_shorthand = true
+
+# 文档属性归一化(#[doc = "..."] → ///),文档内代码块按相同规则格式化
+normalize_doc_attributes = true
+format_code_in_doc_comments = true
+
+# ReflowComments: true → wrap_comments(不稳定)。本项目中文注释无空格分词,
+# 自动折行效果差,故默认不开启;若需要,用 nightly 工具链取消下一行注释。
+# wrap_comments = true
